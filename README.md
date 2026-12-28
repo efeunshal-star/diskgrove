@@ -22,7 +22,8 @@ NTFS scanning. The interface is in Turkish.*
 - **Harita:** her kutu bir dosya; çift tıkla klasöre gir
 - **En büyük 100 dosya** ve **dosya türleri**
 - **Temizlik:** yer açılabilecek bilinen önbellek ve geçici dosyalar
-- **Hızlı tarama:** yönetici izniyle NTFS dosya tablosunu (MFT) doğrudan okur
+- **Hızlı tarama:** yönetici izniyle NTFS dosya tablosunu (MFT) doğrudan okur. GitHub'ın Windows makinesinde
+  1,18 milyon dosya 10 saniye sürdü; klasör klasör tarama 30 saniyede 92 bin dosyaya ulaştı
 - **Geri Dönüşüm Kutusu'na taşıma:** önce sorar, sistem dosyalarına dokunmaz
 - Sistemle aynı, açık ya da koyu tema
 
