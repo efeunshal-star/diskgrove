@@ -674,32 +674,43 @@ mod tests {
         let fast = crate::scan::scan(root, &Progress::default()).unwrap().unwrap();
         println!("fast: {:.1?}, {} files, {} bytes", began.elapsed(), fast.root.files, fast.root.size);
         assert!(fast.fast, "the fast scan was not used");
+
+        // The folder scan of a whole drive can take many minutes, so measure its pace.
+        let progress = Progress::default();
         let began = Instant::now();
-        let slow = crate::scan::scan_folders(root, &Progress::default()).unwrap().unwrap();
-        println!("folders: {:.1?}, {} files, {} bytes", began.elapsed(), slow.files, slow.size);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                for _ in 0..6 {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    println!("folders: {:.0?}, {} files", began.elapsed(), progress.files.load(Relaxed));
+                }
+                progress.cancel.store(true, Relaxed);
+            });
+            crate::scan::scan_folders(root, &progress).unwrap();
+        });
 
-        let part = |root: &Node| {
-            let mut out = BTreeMap::new();
-            let test = root.children.iter().find(|c| c.label() == "diskgrove-test").unwrap();
-            flat(test, String::new(), &mut out);
-            out
-        };
-        let found = part(&fast.root);
-        assert_eq!(found.len(), 301);
-        assert_eq!(found, part(&slow));
-
-        // Everywhere else: files both scans know must nearly always agree.
-        let (mut a, mut b) = (BTreeMap::new(), BTreeMap::new());
-        flat(&fast.root, String::new(), &mut a);
-        flat(&slow, String::new(), &mut b);
-        let common = a.iter().filter(|(p, _)| b.contains_key(*p)).count();
-        let differ: Vec<_> = a.iter().filter(|(p, v)| v.1 == 1 && b.get(*p).is_some_and(|w| w != *v)).collect();
-        println!("{} in the table, {} in folders, {common} in both, {} differ", a.len(), b.len(), differ.len());
-        for (p, v) in differ.iter().take(15) {
-            println!("  {p}: {} and {}", v.0, b[*p].0);
+        for place in ["diskgrove-test", r"Program Files\dotnet", r"Program Files\Git"] {
+            let mut node = &fast.root;
+            for name in place.split('\\') {
+                node = node.children.iter().find(|c| c.label() == name).unwrap();
+            }
+            let slow = crate::scan::scan_folders(&root.join(place), &Progress::default()).unwrap().unwrap();
+            let (mut a, mut b) = (BTreeMap::new(), BTreeMap::new());
+            flat(node, String::new(), &mut a);
+            flat(&slow, String::new(), &mut b);
+            if place == "diskgrove-test" {
+                assert_eq!(a.len(), 301);
+                assert_eq!(a, b);
+            }
+            // Folder totals may differ because of hard links; single files may not.
+            let is_file = |p: &String| !b.keys().any(|q| q.starts_with(&format!("{p}/")));
+            let differ: Vec<_> =
+                a.iter().filter(|(p, v)| b.get(*p).is_some_and(|w| w != *v) && is_file(p)).collect();
+            println!("{place}: {} in the table, {} in folders, {} differ", a.len(), b.len(), differ.len());
+            assert!(a.keys().all(|p| b.contains_key(p)), "{place} has items that do not exist");
+            assert!(differ.is_empty(), "{:?}", &differ[..differ.len().min(10)]);
+            assert!(!a.is_empty());
         }
-        assert!(common * 100 > a.len() * 98);
-        assert!(differ.len() * 200 < common);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
