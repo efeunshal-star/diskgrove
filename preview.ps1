@@ -70,7 +70,7 @@ function Shot($name) {
   [Drawing.Graphics]::FromImage($b).CopyFromScreen($o.X, $o.Y, 0, 0, $b.Size)
   $b.Save("$PWD\shots\$name.png"); "$name $($b.Size)"
 }
-Open 'en' 'light' 'E:\'; Click 40 140; Shot 'light'; Click 880 74; Shot 'cleanup'; Click 700 74; Shot 'largest'; Click 1190 25; Shot 'settings'; Stop-Process $p
+Open 'en' 'light' 'E:\'; Click 40 140; Shot 'light'; Click 880 74; Shot 'cleanup'; Click 700 74; Shot 'largest'; Click 1190 25; Shot 'settings'; Click 564 261; Shot 'switched'; Get-Content "$env:APPDATA\DiskGrove\settings.txt"; Stop-Process $p
 Open 'en' 'dark' 'E:\'; Click 40 140; Shot 'dark'; Click 177 140; Shot 'explain'; Stop-Process $p
 Open 'tr' 'light' 'E:\'; Click 40 140; Shot 'turkish'; Stop-Process $p
 Open $null $null $null; Shot 'start-default'; Stop-Process $p

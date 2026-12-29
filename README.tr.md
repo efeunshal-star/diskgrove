@@ -4,11 +4,11 @@
 
 [English](README.md) | **Türkçe**
 
-Windows diskinde neyin yer kapladığını gösteren, ücretsiz ve açık kaynak program. Türkçe,
-reklamsız, kurulum gerektirmez. Rust ve [egui](https://github.com/emilk/egui) ile yazıldı.
+Windows diskinde neyin yer kapladığını gösteren, ücretsiz ve açık kaynak program. Türkçe ve
+İngilizce, reklamsız, kurulum gerektirmez. Rust ve [egui](https://github.com/emilk/egui) ile yazıldı.
 
 *A free, open-source disk space analyser for Windows with a folder tree, a treemap and fast
-NTFS scanning. The interface is in Turkish.*
+NTFS scanning. In English and Turkish.*
 
 **[Son sürümü indir](https://github.com/efeunshal-star/diskgrove/releases/latest)**: zip'i çıkar,
 `DiskGrove.exe` dosyasını aç.
@@ -28,6 +28,7 @@ NTFS scanning. The interface is in Turkish.*
   1,18 milyon dosya 10 saniye sürdü; klasör klasör tarama 30 saniyede 92 bin dosyaya ulaştı
 - **Geri Dönüşüm Kutusu'na taşıma:** önce sorar, sistem dosyalarına dokunmaz
 - Sistemle aynı, açık ya da koyu tema
+- **Türkçe ve İngilizce:** Windows'un dilini izler, Ayarlar'dan değiştirilir
 
 ## İşaretler
 

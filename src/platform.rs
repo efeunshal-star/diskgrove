@@ -1,5 +1,5 @@
 //! Drives, file manager and recycle bin.
-use crate::lang::{t, tf};
+use crate::lang::t;
 use std::path::{Path, PathBuf};
 
 pub struct Drive {
@@ -37,6 +37,7 @@ pub fn is_protected(path: &Path) -> bool {
 #[cfg(windows)]
 mod imp {
     use super::*;
+    use crate::lang::tf;
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::process::CommandExt;
 

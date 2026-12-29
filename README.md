@@ -19,11 +19,11 @@ See what is filling up your drive, and what is safe to clean before you delete i
 **English** | [Türkçe](README.tr.md)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/dark.png">
-  <img src="assets/light.png" width="860" alt="DiskGrove showing a folder tree next to a treemap of the C: drive">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/dark-en.png">
+  <img src="assets/light-en.png" width="860" alt="DiskGrove showing a folder tree next to a treemap of the C: drive">
 </picture>
 
-<sub>Shown with sample data. The app's interface is in Turkish for now.</sub>
+<sub>Shown with sample data.</sub>
 
 </div>
 
@@ -41,9 +41,9 @@ See what is filling up your drive, and what is safe to clean before you delete i
 ## How to free up disk space
 
 1. Unzip the download and open `DiskGrove.exe`.
-2. Pick a drive or a folder (**Klasör seç…**).
-3. Look for the biggest boxes in the treemap (**Harita**). Double-click to go into a folder.
-4. Open the cleanup tab (**Temizlik**) for known caches and temporary files.
+2. Pick a drive or a folder (**Choose folder…**).
+3. Look for the biggest boxes in the treemap (**Map**). Double-click to go into a folder.
+4. Open the cleanup tab (**Cleanup**) for known caches and temporary files.
 
 The first time you run it, Windows may say "Windows protected your PC" because
 the app is not code-signed yet. Click **More info → Run anyway**.
@@ -70,8 +70,8 @@ NTFS file table. Without them DiskGrove still works, just more slowly.
 used on disk. OneDrive files that are only in the cloud count as 0. Files with several names
 (`Windows\WinSxS`) count once in a fast scan and once per name in a normal scan.
 
-**Is there an English version of the app?** Not yet. If you want one,
-[open an issue](https://github.com/efeunshal-star/diskgrove/issues).
+**Which languages does it speak?** English and Turkish. It follows the language of Windows, and
+you can change it in Settings.
 
 ## Built with Rust
 
