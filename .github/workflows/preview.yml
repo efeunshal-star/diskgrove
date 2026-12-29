@@ -4,11 +4,11 @@ on:
     branches: [ingilizce]
 permissions:
   contents: read
-env:
-  RUSTFLAGS: -C target-feature=+crt-static
 jobs:
   test:
     runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -25,13 +25,19 @@ jobs:
       - run: cargo test --locked
   pictures:
     runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - run: rustup update stable --no-self-update
       - run: cargo build --release --locked
       - shell: pwsh
-        run: ./preview.ps1
+        run: |
+          curl.exe -sSL -o "$env:RUNNER_TEMP\mesa.7z" https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z
+          7z x "$env:RUNNER_TEMP\mesa.7z" "-o$env:RUNNER_TEMP\mesa" x64 | Out-Null
+          copy "$env:RUNNER_TEMP\mesa\x64\*.dll" target\release\
+          ./preview.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
