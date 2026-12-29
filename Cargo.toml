@@ -1,6 +1,6 @@
 [package]
 name = "diskgrove"
-version = "0.3.1"
+version = "0.4.0"
 description = "Disk space analyser with a folder tree and treemap"
 license = "MIT"
 repository = "https://github.com/efeunshal-star/diskgrove"

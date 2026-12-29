@@ -3,6 +3,7 @@
 mod advice;
 mod app;
 mod format;
+mod lang;
 mod mft;
 mod platform;
 mod scan;
@@ -16,6 +17,7 @@ fn main() {
     // A folder on the command line is scanned right away.
     let start: Option<std::path::PathBuf> = std::env::args_os().nth(1).map(Into::into);
     let settings = settings::Settings::load();
+    lang::set(settings.language);
     // Only a drive can be handed over to the new process.
     let movable = start.as_deref().is_none_or(|p| platform::drive_letter(p).is_some());
     if settings.fast_start && movable && !platform::elevated() && platform::restart_elevated(start.as_deref()) {
@@ -39,8 +41,9 @@ fn main() {
         rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Error)
             .set_title("DiskGrove")
-            .set_description(format!(
-                "Pencere açılamadı. Ekran kartı sürücüsü OpenGL 2.0 desteklemiyor olabilir.\n\n{e}"
+            .set_description(lang::tf!(
+                "Pencere açılamadı. Ekran kartı sürücüsü OpenGL 2.0 desteklemiyor olabilir.\n\n{e}",
+                "The window could not be opened. The graphics driver may not support OpenGL 2.0.\n\n{e}",
             ))
             .show();
         std::process::exit(1);

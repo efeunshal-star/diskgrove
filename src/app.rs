@@ -1,6 +1,7 @@
 //! Window and interaction.
 use crate::advice::{self, Advice, Level};
-use crate::format::{bytes, count, percent};
+use crate::format::{bytes, count, files, percent, seconds};
+use crate::lang::{self, pick, t, tf, Language};
 use crate::platform::{self, Drive};
 use crate::scan::{self, Node, NodePath, Progress, Scan, Stats};
 use crate::settings::{Settings, Theme, ZOOMS};
@@ -144,7 +145,7 @@ impl App {
     fn pick(&mut self, ctx: &egui::Context) {
         self.picking = true;
         self.spawn(ctx, || {
-            Msg::Picked(rfd::FileDialog::new().set_title("Taranacak klasörü seç").pick_folder())
+            Msg::Picked(rfd::FileDialog::new().set_title(t("Taranacak klasörü seç", "Choose a folder to scan")).pick_folder())
         });
     }
 
@@ -163,7 +164,7 @@ impl App {
                         Ok(Some(loaded)) => Screen::Ready(loaded),
                         Ok(None) => Screen::Start,
                         Err(e) => {
-                            self.notice = Some((format!("Klasör açılamadı: {e}"), true));
+                            self.notice = Some((tf!("Klasör açılamadı: {e}", "Could not open the folder: {e}"), true));
                             Screen::Start
                         }
                     };
@@ -174,7 +175,12 @@ impl App {
                     match result {
                         Ok(()) => {
                             if let Some(n) = l.root.get(&path) {
-                                let text = format!("{} Geri Dönüşüm Kutusu'na taşındı ({}). Yer, kutu boşaltılınca açılır.", n.label(), bytes(n.size));
+                                let text = tf!(
+                                    "{} Geri Dönüşüm Kutusu'na taşındı ({}). Yer, kutu boşaltılınca açılır.",
+                                    "{} was moved to the Recycle Bin ({}). Empty the bin to free the space.",
+                                    n.label(),
+                                    bytes(n.size),
+                                );
                                 self.notice = Some((text, false));
                             }
                             l.remove(&path);
@@ -197,7 +203,7 @@ impl App {
             }
             Action::Reveal(p) => {
                 if let Err(e) = platform::reveal(&l.root.disk_path(&p)) {
-                    self.notice = Some((format!("Dosya yöneticisi açılamadı: {e}"), true));
+                    self.notice = Some((tf!("Dosya yöneticisi açılamadı: {e}", "Could not open the file manager: {e}"), true));
                 }
             }
             Action::Copy(p) => ctx.copy_text(l.root.disk_path(&p).display().to_string()),
@@ -207,7 +213,7 @@ impl App {
                     return;
                 }
                 if platform::is_protected(&l.root.disk_path(&p)) {
-                    self.notice = Some(("Bu bir sistem öğesi, DiskGrove silmez.".into(), true));
+                    self.notice = Some((t("Bu bir sistem öğesi, DiskGrove silmez.", "This is a system item, DiskGrove does not delete it.").into(), true));
                 } else {
                     self.asking = Some(p);
                 }
@@ -222,7 +228,7 @@ impl App {
             ui.add_space(12.0);
             let scanning = matches!(self.screen, Screen::Scanning(..));
             let idle = !scanning && !self.recycling && !self.picking;
-            if ui.add_enabled(idle, egui::Button::new("Klasör seç…")).clicked() {
+            if ui.add_enabled(idle, egui::Button::new(t("Klasör seç…", "Choose folder…"))).clicked() {
                 self.pick(&ctx);
             }
             let ready = match &self.screen {
@@ -230,10 +236,10 @@ impl App {
                 _ => None,
             };
             if let Some((root, ..)) = &ready {
-                if ui.add_enabled(idle, egui::Button::new("Yeniden tara")).clicked() {
+                if ui.add_enabled(idle, egui::Button::new(t("Yeniden tara", "Scan again"))).clicked() {
                     self.start_scan(&ctx, root.clone());
                 }
-                if ui.add_enabled(idle, egui::Button::new("Diskler")).clicked() {
+                if ui.add_enabled(idle, egui::Button::new(t("Diskler", "Drives"))).clicked() {
                     self.screen = Screen::Start;
                     self.asking = None;
                     self.explaining = None;
@@ -243,13 +249,12 @@ impl App {
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button("Ayarlar").clicked() {
+                if ui.button(t("Ayarlar", "Settings")).clicked() {
                     self.settings_open = true;
                 }
-                if let Some((root, size, files, seconds)) = ready {
+                if let Some((root, size, found, took)) = ready {
                     ui.add_space(6.0);
-                    let time = format!("{seconds:.1} sn").replace('.', ",");
-                    ui.label(RichText::new(format!("{}  ·  {} dosya  ·  {time}", bytes(size), count(files))).strong());
+                    ui.label(RichText::new(format!("{}  ·  {}  ·  {}", bytes(size), files(found), seconds(took))).strong());
                     ui.add(egui::Label::new(RichText::new(root.display().to_string()).color(pal().muted)).truncate());
                 }
             });
@@ -264,30 +269,44 @@ impl App {
         let mut close = false;
         let modal = egui::Modal::new("settings".into()).frame(modal_frame()).show(ctx, |ui| {
             ui.set_width(460.0);
-            ui.label(RichText::new("Ayarlar").size(21.0).strong());
+            ui.label(RichText::new(t("Ayarlar", "Settings")).size(21.0).strong());
             ui.add_space(8.0);
-            ui.label("Tema");
-            choice(ui, &mut new.theme, &[(Theme::System, "Sistemle aynı"), (Theme::Light, "Açık"), (Theme::Dark, "Koyu")]);
+            // Both languages, for whoever landed in the wrong one.
+            ui.label("Dil / Language");
+            let system = t("Sistemle aynı", "Same as system");
+            choice(ui, &mut new.language, &[(Language::System, system), (Language::Turkish, "Türkçe"), (Language::English, "English")]);
             ui.add_space(8.0);
-            ui.label("Yazı ve öğe boyutu");
-            choice(ui, &mut new.zoom, &ZOOMS);
+            ui.label(t("Tema", "Theme"));
+            choice(ui, &mut new.theme, &[(Theme::System, system), (Theme::Light, t("Açık", "Light")), (Theme::Dark, t("Koyu", "Dark"))]);
             ui.add_space(8.0);
-            ui.label("Açılışta hızlı tarama");
-            choice(ui, &mut new.fast_start, &[(false, "Sorma"), (true, "Yönetici izni iste")]);
-            let hint = "İzin verirsen diskler her zaman hızlı taranır. Windows her açılışta onay sorar.";
+            ui.label(t("Yazı ve öğe boyutu", "Text and item size"));
+            choice(ui, &mut new.zoom, &ZOOMS.map(|(zoom, name)| (zoom, pick(name))));
+            ui.add_space(8.0);
+            ui.label(t("Açılışta hızlı tarama", "Fast scan at startup"));
+            choice(ui, &mut new.fast_start, &[(false, t("Sorma", "Do not ask")), (true, t("Yönetici izni iste", "Ask for administrator rights"))]);
+            let hint = t(
+                "İzin verirsen diskler her zaman hızlı taranır. Windows her açılışta onay sorar.",
+                "With your permission drives are always scanned the fast way. Windows asks at every start.",
+            );
             ui.add(egui::Label::new(RichText::new(hint).small().color(pal().muted)).wrap());
             ui.add_space(12.0);
             ui.horizontal(|ui| {
                 ui.label(RichText::new(concat!("DiskGrove ", env!("CARGO_PKG_VERSION"))).small().color(pal().muted));
                 ui.hyperlink_to(RichText::new("GitHub").small(), env!("CARGO_PKG_REPOSITORY"));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| close = ui.button("Tamam").clicked());
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| close = ui.button(t("Tamam", "OK")).clicked());
             });
         });
         if new != self.settings {
+            if new.language != self.settings.language {
+                lang::set(new.language);
+                // These were written in the old language.
+                self.notice = None;
+                self.spawn(ctx, || Msg::Drives(platform::drives()));
+            }
             self.settings = new;
             set(ctx, &self.settings);
             if let Err(e) = self.settings.save() {
-                self.notice = Some((format!("Ayarlar kaydedilemedi: {e}"), true));
+                self.notice = Some((tf!("Ayarlar kaydedilemedi: {e}", "Could not save the settings: {e}"), true));
             }
         }
         if close || modal.should_close() {
@@ -306,8 +325,8 @@ impl App {
                 ui.add_space(left);
                 ui.vertical(|ui| {
                     ui.set_width(width);
-                    ui.heading("Diskinde yer kaplayan ne?");
-                    ui.label(RichText::new("Bir disk seç ya da yukarıdan bir klasör aç.").color(pal().muted));
+                    ui.heading(t("Diskinde yer kaplayan ne?", "What is taking up space on your disk?"));
+                    ui.label(RichText::new(t("Bir disk seç ya da yukarıdan bir klasör aç.", "Pick a drive, or open a folder from the bar above.")).color(pal().muted));
                     ui.add_space(14.0);
                     if !self.elevated {
                         restart |= speed_card(ui);
@@ -333,7 +352,7 @@ impl App {
         if platform::restart_elevated(scan) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         } else {
-            self.notice = Some(("Yönetici izni verilmedi, normal taramayla devam edebilirsin.".into(), true));
+            self.notice = Some((t("Yönetici izni verilmedi, normal taramayla devam edebilirsin.", "Administrator rights were not given. You can go on with a normal scan.").into(), true));
         }
     }
 
@@ -361,20 +380,20 @@ impl App {
             ui.add(egui::Label::new(RichText::new(line).small().color(pal().muted)).wrap());
             ui.add_space(10.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                close = ui.button("Tamam").clicked();
+                close = ui.button(t("Tamam", "OK")).clicked();
                 if a.level == Level::Clean {
                     if !platform::is_protected(&disk) {
-                        if ui.button("Kutuya taşı…").clicked() {
+                        if ui.button(t("Kutuya taşı…", "Move to bin…")).clicked() {
                             action = Some(Action::Ask(path.clone()));
                         }
-                    } else if ui.button("Depolama ayarlarını aç").clicked() {
+                    } else if ui.button(t("Depolama ayarlarını aç", "Open storage settings")).clicked() {
                         close = true;
                         if let Err(e) = platform::open_storage_settings() {
-                            self.notice = Some((format!("Ayarlar açılamadı: {e}"), true));
+                            self.notice = Some((tf!("Ayarlar açılamadı: {e}", "Could not open the settings: {e}"), true));
                         }
                     }
                 }
-                if ui.button(REVEAL).clicked() {
+                if ui.button(reveal_text()).clicked() {
                     action = Some(Action::Reveal(path.clone()));
                 }
             });
@@ -396,10 +415,10 @@ impl App {
             .frame(modal_frame())
             .show(ctx, |ui| {
                 ui.set_width(460.0);
-                ui.label(RichText::new("Geri Dönüşüm Kutusu'na taşınsın mı?").size(19.0).strong());
+                ui.label(RichText::new(t("Geri Dönüşüm Kutusu'na taşınsın mı?", "Move to the Recycle Bin?")).size(19.0).strong());
                 ui.add(egui::Label::new(disk.display().to_string()).wrap());
                 let what = if node.is_dir {
-                    format!("Klasör, {} dosya, {}", count(node.files), bytes(node.size))
+                    tf!("Klasör, {}, {}", "Folder, {}, {}", files(node.files), bytes(node.size))
                 } else {
                     bytes(node.size)
                 };
@@ -415,11 +434,11 @@ impl App {
                 }
                 ui.add_space(10.0);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let yes = egui::Button::new(RichText::new("Kutuya taşı").color(pal().on_accent)).fill(pal().warn);
+                    let yes = egui::Button::new(RichText::new(t("Kutuya taşı", "Move to bin")).color(pal().on_accent)).fill(pal().warn);
                     if ui.add(yes).clicked() {
                         answer = Some(true);
                     }
-                    if ui.button("Vazgeç").clicked() {
+                    if ui.button(t("Vazgeç", "Cancel")).clicked() {
                         answer = Some(false);
                     }
                 });
@@ -463,18 +482,25 @@ impl eframe::App for App {
                 if self.recycling {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Geri Dönüşüm Kutusu'na taşınıyor…");
+                        ui.label(t("Geri Dönüşüm Kutusu'na taşınıyor…", "Moving to the Recycle Bin…"));
                     });
                 } else if let Some((text, bad)) = &self.notice {
                     ui.label(RichText::new(text).color(if *bad { pal().warn } else { pal().accent }));
                 } else if slow_drive.is_some() {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new("Bu disk normal hızda tarandı. Yönetici izniyle çok daha hızlı taranır.").color(pal().muted));
-                        restart = ui.button("Hızlı tara").clicked();
+                        ui.label(RichText::new(t(
+                            "Bu disk normal hızda tarandı. Yönetici izniyle çok daha hızlı taranır.",
+                            "This drive was scanned at normal speed. With administrator rights it is much faster.",
+                        )).color(pal().muted));
+                        restart = ui.button(t("Hızlı tara", "Fast scan")).clicked();
                     });
                 } else {
-                    let hint = if cfg!(windows) && !self.elevated { " Yönetici olarak çalıştırırsan daha fazlası görünür." } else { "" };
-                    ui.label(RichText::new(format!("{} klasör izin olmadığı için okunamadı.{hint}", count(denied))).color(pal().muted));
+                    let hint = if cfg!(windows) && !self.elevated {
+                        t(" Yönetici olarak çalıştırırsan daha fazlası görünür.", " Run as administrator to see more.")
+                    } else {
+                        ""
+                    };
+                    ui.label(RichText::new(tf!("{} klasör izin olmadığı için okunamadı.{hint}", "Folders that could not be read for lack of permission: {}.{hint}", count(denied))).color(pal().muted));
                 }
             });
         }
@@ -501,7 +527,12 @@ impl eframe::App for App {
                     .show(ctx, |ui| l.tree(ui, &mut actions));
                 egui::CentralPanel::default().show(ctx, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        for (tab, name) in [(Tab::Map, "Harita"), (Tab::Files, "En büyük dosyalar"), (Tab::Kinds, "Dosya türleri"), (Tab::Clean, "Temizlik")] {
+                        for (tab, name) in [
+                            (Tab::Map, t("Harita", "Map")),
+                            (Tab::Files, t("En büyük dosyalar", "Largest files")),
+                            (Tab::Kinds, t("Dosya türleri", "File types")),
+                            (Tab::Clean, t("Temizlik", "Cleanup")),
+                        ] {
                             let on = self.tab == tab;
                             let text = RichText::new(name).color(if on { pal().on_accent } else { pal().ink });
                             if ui.add(egui::Button::new(text).fill(if on { pal().accent } else { pal().card })).clicked() {
@@ -537,24 +568,26 @@ fn scanning(ui: &mut Ui, path: &std::path::Path, p: &Progress) {
         ui.add(egui::Spinner::new().size(36.0).color(pal().accent));
         ui.add_space(10.0);
         let stopping = p.cancel.load(Relaxed);
-        ui.heading(if stopping { "Durduruluyor…".to_owned() } else { format!("{} taranıyor", path.display()) });
-        ui.label(format!("{} dosya  ·  {}", count(p.files.load(Relaxed)), bytes(p.bytes.load(Relaxed))));
+        ui.heading(if stopping { t("Durduruluyor…", "Stopping…").to_owned() } else { tf!("{} taranıyor", "Scanning {}", path.display()) });
+        ui.label(format!("{}  ·  {}", files(p.files.load(Relaxed)), bytes(p.bytes.load(Relaxed))));
         let total = p.table_total.load(Relaxed);
         if total > 0 {
             let done = p.table_done.load(Relaxed) as f32 / total as f32;
             ui.add(egui::ProgressBar::new(done).desired_width(320.0).desired_height(10.0).fill(pal().accent));
-            ui.label(RichText::new("Hızlı tarama: NTFS dosya tablosu okunuyor").small().color(pal().muted));
+            ui.label(RichText::new(t("Hızlı tarama: NTFS dosya tablosu okunuyor", "Fast scan: reading the NTFS file table")).small().color(pal().muted));
         }
         let current = p.current.lock().map(|c| c.clone()).unwrap_or_default();
         ui.add(egui::Label::new(RichText::new(current).small().color(pal().muted)).truncate());
         ui.add_space(10.0);
-        if ui.add_enabled(!stopping, egui::Button::new("Durdur")).clicked() {
+        if ui.add_enabled(!stopping, egui::Button::new(t("Durdur", "Stop"))).clicked() {
             p.cancel.store(true, Relaxed);
         }
     });
 }
 
-const REVEAL: &str = if cfg!(windows) { "Explorer'da göster" } else { "Klasörde göster" };
+fn reveal_text() -> &'static str {
+    if cfg!(windows) { t("Explorer'da göster", "Show in Explorer") } else { t("Klasörde göster", "Show in folder") }
+}
 
 /// Row of buttons of which one is on.
 fn choice<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) {
@@ -575,10 +608,10 @@ fn modal_frame() -> Frame {
 
 fn level_text(level: Level) -> &'static str {
     match level {
-        Level::Keep => "Silme",
-        Level::Known => "Bilinen program, buradan silme",
-        Level::Unknown => "Tanınmıyor, önce araştır",
-        Level::Clean => "Yer açmak için silinebilir",
+        Level::Keep => t("Silme", "Do not delete"),
+        Level::Known => t("Bilinen program, buradan silme", "Known program, do not delete it here"),
+        Level::Unknown => t("Tanınmıyor, önce araştır", "Not recognized, look it up first"),
+        Level::Clean => t("Yer açmak için silinebilir", "Can be deleted to free space"),
     }
 }
 
@@ -626,12 +659,15 @@ fn speed_card(ui: &mut Ui) -> bool {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(ui.available_width() - 150.0);
-                    ui.label(RichText::new("Hızlı tarama kapalı").strong());
-                    let text = "Disk tablosunu doğrudan okumak çok daha hızlıdır, ama Windows bunun için yönetici izni ister.";
+                    ui.label(RichText::new(t("Hızlı tarama kapalı", "Fast scan is off")).strong());
+                    let text = t(
+                        "Disk tablosunu doğrudan okumak çok daha hızlıdır, ama Windows bunun için yönetici izni ister.",
+                        "Reading the disk table directly is much faster, but Windows asks for administrator rights.",
+                    );
                     ui.add(egui::Label::new(RichText::new(text).small()).wrap());
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let b = egui::Button::new(RichText::new("Hızlıyı aç").color(pal().on_accent)).fill(pal().accent);
+                    let b = egui::Button::new(RichText::new(t("Hızlıyı aç", "Turn it on")).color(pal().on_accent)).fill(pal().accent);
                     ui.add(b).clicked()
                 })
                 .inner
@@ -652,7 +688,7 @@ fn drive_row(ui: &mut Ui, d: &Drive) -> Response {
     match d.space {
         Some((free, total)) => {
             let used = total.saturating_sub(free);
-            let text = format!("{} boş / {}", bytes(free), bytes(total));
+            let text = tf!("{} boş / {}", "{} free of {}", bytes(free), bytes(total));
             p.text(r.right_top(), Align2::RIGHT_TOP, text, FontId::proportional(15.0), pal().muted);
             let track = Rect::from_min_max(pos2(r.left(), r.bottom() - 12.0), r.right_bottom());
             let ratio = used as f32 / total as f32;
@@ -688,14 +724,14 @@ fn menu(resp: &Response, node: &Node, path: &NodePath, out: &mut Vec<Action>) {
                 ui.close_menu();
             }
         };
-        item(ui, REVEAL, Action::Reveal);
+        item(ui, reveal_text(), Action::Reveal);
         if node.is_dir {
-            item(ui, "Haritada aç", Action::View);
+            item(ui, t("Haritada aç", "Open in map"), Action::View);
         }
-        item(ui, "Yolu kopyala", Action::Copy);
+        item(ui, t("Yolu kopyala", "Copy path"), Action::Copy);
         if !path.is_empty() {
             ui.separator();
-            item(ui, "Geri Dönüşüm Kutusu'na taşı…", Action::Ask);
+            item(ui, t("Geri Dönüşüm Kutusu'na taşı…", "Move to Recycle Bin…"), Action::Ask);
         }
     });
 }
@@ -814,10 +850,10 @@ impl Loaded {
         let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0), Sense::hover());
         let right = head.right() - 12.0;
         for (x, align, text) in [
-            (head.left() + 24.0, Align2::LEFT_CENTER, "Ad"),
-            (right - FILES - SHARE, Align2::RIGHT_CENTER, "Boyut"),
-            (right - FILES - SHARE + 14.0, Align2::LEFT_CENTER, "Üst klasördeki payı"),
-            (right, Align2::RIGHT_CENTER, "Dosya"),
+            (head.left() + 24.0, Align2::LEFT_CENTER, t("Ad", "Name")),
+            (right - FILES - SHARE, Align2::RIGHT_CENTER, t("Boyut", "Size")),
+            (right - FILES - SHARE + 14.0, Align2::LEFT_CENTER, t("Üst klasördeki payı", "Share of folder")),
+            (right, Align2::RIGHT_CENTER, t("Dosya", "Files")),
         ] {
             ui.painter().text(pos2(x, head.center().y), align, text, FontId::proportional(13.0), pal().muted);
         }
@@ -911,7 +947,7 @@ impl Loaded {
                 {
                     resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(badge_text(a));
                 } else if node.denied {
-                    resp.on_hover_text("Bu klasörün tamamı okunamadı, boyut eksik olabilir.");
+                    resp.on_hover_text(t("Bu klasörün tamamı okunamadı, boyut eksik olabilir.", "This folder could not be read completely, its size may be too low."));
                 }
             }
         });
@@ -947,7 +983,7 @@ impl Loaded {
         let p = ui.painter_at(rect);
         p.rect_filled(rect, 4, pal().hover);
         if self.cells.is_empty() {
-            p.text(rect.center(), Align2::CENTER_CENTER, "Bu klasörde gösterilecek dosya yok.", FontId::proportional(15.0), pal().muted);
+            p.text(rect.center(), Align2::CENTER_CENTER, t("Bu klasörde gösterilecek dosya yok.", "There are no files to show in this folder."), FontId::proportional(15.0), pal().muted);
         }
         for c in &self.cells {
             let Some(n) = self.root.get(&c.path) else { continue };
@@ -1004,7 +1040,7 @@ impl Loaded {
             for (i, (name, _)) in KINDS.iter().enumerate() {
                 let (r, _) = ui.allocate_exact_size(vec2(12.0, 12.0), Sense::hover());
                 ui.painter().rect_filled(r, 2, kind_color(i));
-                ui.label(RichText::new(*name).small().color(pal().muted));
+                ui.label(RichText::new(pick(*name)).small().color(pal().muted));
             }
         });
     }
@@ -1016,13 +1052,16 @@ impl Loaded {
     fn clean(&mut self, ui: &mut Ui, out: &mut Vec<Action>) {
         if self.clean.is_empty() {
             ui.add_space(8.0);
-            ui.label("Burada temizlenebilecek bilinen bir yer bulunamadı.");
-            ui.label(RichText::new("Önbellek ve geçici dosyaları bulmak için C: diskinin tamamını tara.").color(pal().muted));
+            ui.label(t("Burada temizlenebilecek bilinen bir yer bulunamadı.", "No known place to clean was found here."));
+            ui.label(RichText::new(t("Önbellek ve geçici dosyaları bulmak için C: diskinin tamamını tara.", "Scan the whole C: drive to find caches and temporary files.")).color(pal().muted));
             return;
         }
         let total = self.clean.iter().map(|c| c.0).sum();
-        ui.label(RichText::new(format!("{} yer açılabilir", bytes(total))).size(19.0).strong());
-        ui.label(RichText::new("Önbellek, geçici dosya ve artıklar. Silmeden önce i işaretine tıklayıp açıklamayı oku.").color(pal().muted));
+        ui.label(RichText::new(tf!("{} yer açılabilir", "{} can be freed", bytes(total))).size(19.0).strong());
+        ui.label(RichText::new(t(
+            "Önbellek, geçici dosya ve artıklar. Silmeden önce i işaretine tıklayıp açıklamayı oku.",
+            "Caches, temporary files and leftovers. Click the i mark and read the note before you delete anything.",
+        )).color(pal().muted));
         ui.add_space(4.0);
         self.list(ui, "clean", &self.clean, true, out);
     }
@@ -1087,7 +1126,7 @@ impl Loaded {
             for e in &self.stats.extensions[range] {
                 let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 34.0), Sense::hover());
                 let mid = rect.center().y;
-                let name = if e.ext.is_empty() { "uzantısız".to_owned() } else { format!(".{}", e.ext) };
+                let name = if e.ext.is_empty() { t("uzantısız", "no extension").to_owned() } else { format!(".{}", e.ext) };
                 put(ui, clipped(ui, name, 15.0, pal().ink, 104.0), rect.left() + 8.0, mid);
                 let right = rect.right() - 14.0;
                 let track = Rect::from_min_max(pos2(rect.left() + 120.0, mid - 6.0), pos2(right - 210.0, mid + 6.0));
@@ -1097,7 +1136,7 @@ impl Loaded {
                     ui.painter().text(pos2(x, mid), Align2::RIGHT_CENTER, text, FontId::proportional(14.0), color);
                 };
                 text(right - 110.0, bytes(e.size), pal().ink);
-                text(right, format!("{} dosya", count(e.files)), pal().muted);
+                text(right, files(e.files), pal().muted);
             }
         });
     }

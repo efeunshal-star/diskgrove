@@ -1,0 +1,39 @@
+name: preview
+on:
+  push:
+    branches: [ingilizce]
+permissions:
+  contents: read
+env:
+  RUSTFLAGS: -C target-feature=+crt-static
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable --no-self-update
+      - run: cargo test --release --locked
+      - run: cargo test --release --locked live_ -- --ignored --nocapture --test-threads=1
+        timeout-minutes: 8
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable --no-self-update
+      - run: cargo test --locked
+  pictures:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable --no-self-update
+      - run: cargo build --release --locked
+      - shell: pwsh
+        run: ./preview.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: shots

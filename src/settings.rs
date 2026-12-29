@@ -1,4 +1,5 @@
 //! User preferences, kept in a small `key=value` file.
+use crate::lang::{Language, Text};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -8,10 +9,12 @@ pub enum Theme {
     Dark,
 }
 
-pub const ZOOMS: [(u32, &str); 4] = [(90, "Küçük"), (100, "Normal"), (115, "Büyük"), (130, "Çok büyük")];
+pub const ZOOMS: [(u32, Text); 4] =
+    [(90, ("Küçük", "Small")), (100, ("Normal", "Normal")), (115, ("Büyük", "Large")), (130, ("Çok büyük", "Very large"))];
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
+    pub language: Language,
     pub theme: Theme,
     /// Percent, one of `ZOOMS`.
     pub zoom: u32,
@@ -21,7 +24,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: Theme::System, zoom: 100, fast_start: false }
+        Self { language: Language::System, theme: Theme::System, zoom: 100, fast_start: false }
     }
 }
 
@@ -55,6 +58,9 @@ impl Settings {
         let mut out = Self::default();
         for (key, value) in text.lines().filter_map(|l| l.split_once('=')) {
             match (key.trim(), value.trim()) {
+                ("language", "system") => out.language = Language::System,
+                ("language", "en") => out.language = Language::English,
+                ("language", "tr") => out.language = Language::Turkish,
                 ("theme", "system") => out.theme = Theme::System,
                 ("theme", "light") => out.theme = Theme::Light,
                 ("theme", "dark") => out.theme = Theme::Dark,
@@ -71,12 +77,17 @@ impl Settings {
     }
 
     fn text(&self) -> String {
+        let language = match self.language {
+            Language::System => "system",
+            Language::English => "en",
+            Language::Turkish => "tr",
+        };
         let theme = match self.theme {
             Theme::System => "system",
             Theme::Light => "light",
             Theme::Dark => "dark",
         };
-        format!("theme={theme}\nzoom={}\nfast_start={}\n", self.zoom, self.fast_start)
+        format!("language={language}\ntheme={theme}\nzoom={}\nfast_start={}\n", self.zoom, self.fast_start)
     }
 }
 
@@ -86,8 +97,8 @@ mod tests {
 
     #[test]
     fn survives_a_round_trip_and_nonsense() {
-        let s = Settings { theme: Theme::Dark, zoom: 115, fast_start: true };
+        let s = Settings { language: Language::Turkish, theme: Theme::Dark, zoom: 115, fast_start: true };
         assert_eq!(Settings::parse(&s.text()), s);
-        assert_eq!(Settings::parse("theme=mor\nzoom=0\n???\nfast_start="), Settings::default());
+        assert_eq!(Settings::parse("language=xx\ntheme=mor\nzoom=0\n???\nfast_start="), Settings::default());
     }
 }

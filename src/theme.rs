@@ -1,4 +1,5 @@
 //! Colours, fonts and file kinds.
+use crate::lang::Text;
 use crate::settings::{Settings, Theme};
 use eframe::egui::{self, Color32, CornerRadius, FontId, Stroke, TextStyle};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -78,15 +79,15 @@ pub fn set(ctx: &egui::Context, settings: &Settings) {
     ctx.set_zoom_factor(settings.zoom as f32 / 100.0);
 }
 
-pub const KINDS: [(&str, Color32); 8] = [
-    ("Video", Color32::from_rgb(232, 142, 112)),
-    ("Resim", Color32::from_rgb(240, 196, 98)),
-    ("Ses", Color32::from_rgb(214, 152, 196)),
-    ("Arşiv", Color32::from_rgb(146, 200, 130)),
-    ("Belge", Color32::from_rgb(126, 178, 226)),
-    ("Kod", Color32::from_rgb(120, 200, 194)),
-    ("Program", Color32::from_rgb(176, 160, 232)),
-    ("Diğer", Color32::from_rgb(192, 194, 204)),
+pub const KINDS: [(Text, Color32); 8] = [
+    (("Video", "Video"), Color32::from_rgb(232, 142, 112)),
+    (("Resim", "Image"), Color32::from_rgb(240, 196, 98)),
+    (("Ses", "Audio"), Color32::from_rgb(214, 152, 196)),
+    (("Arşiv", "Archive"), Color32::from_rgb(146, 200, 130)),
+    (("Belge", "Document"), Color32::from_rgb(126, 178, 226)),
+    (("Kod", "Code"), Color32::from_rgb(120, 200, 194)),
+    (("Program", "Program"), Color32::from_rgb(176, 160, 232)),
+    (("Diğer", "Other"), Color32::from_rgb(192, 194, 204)),
 ];
 
 pub fn kind_color(kind: usize) -> Color32 {

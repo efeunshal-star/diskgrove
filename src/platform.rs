@@ -1,4 +1,5 @@
 //! Drives, file manager and recycle bin.
+use crate::lang::{t, tf};
 use std::path::{Path, PathBuf};
 
 pub struct Drive {
@@ -109,9 +110,9 @@ mod imp {
                 let path = PathBuf::from(format!("{letter}:\\"));
                 let root = wide(&path);
                 let kind = match unsafe { GetDriveTypeW(root.as_ptr()) } {
-                    2 => "Çıkarılabilir disk",
-                    3 => "Yerel disk",
-                    4 => "Ağ sürücüsü",
+                    2 => t("Çıkarılabilir disk", "Removable disk"),
+                    3 => t("Yerel disk", "Local disk"),
+                    4 => t("Ağ sürücüsü", "Network drive"),
                     5 => "CD/DVD",
                     6 => "RAM disk",
                     _ => return None,
@@ -165,9 +166,12 @@ mod imp {
         };
         let code = unsafe { SHFileOperationW(&mut op) };
         if op.aborted != 0 {
-            Err("İşlem iptal edildi.".into())
+            Err(t("İşlem iptal edildi.", "Cancelled.").into())
         } else if code != 0 {
-            Err(format!("Windows bu öğeyi silemedi (kod {code:#x}). Kullanımda olabilir ya da izin gerekebilir."))
+            Err(tf!(
+                "Windows bu öğeyi silemedi (kod {code:#x}). Kullanımda olabilir ya da izin gerekebilir.",
+                "Windows could not delete this item (code {code:#x}). It may be in use or need permission.",
+            ))
         } else {
             Ok(())
         }
@@ -192,9 +196,9 @@ mod imp {
     }
 
     pub fn drives() -> Vec<Drive> {
-        let mut out = vec![Drive { path: "/".into(), label: "Dosya sistemi (/)".into(), space: None }];
+        let mut out = vec![Drive { path: "/".into(), label: t("Dosya sistemi (/)", "File system (/)").into(), space: None }];
         if let Some(home) = std::env::var_os("HOME") {
-            out.insert(0, Drive { path: home.into(), label: "Ev klasörü".into(), space: None });
+            out.insert(0, Drive { path: home.into(), label: t("Ev klasörü", "Home folder").into(), space: None });
         }
         out
     }
@@ -228,11 +232,11 @@ pub fn drive_letter(path: &Path) -> Option<char> {
 /// Moves to the recycle bin; an error means the item is still (partly) there.
 pub fn recycle(path: &Path) -> Result<(), String> {
     if is_protected(path) {
-        return Err("Bu bir sistem öğesi, DiskGrove silmez.".into());
+        return Err(t("Bu bir sistem öğesi, DiskGrove silmez.", "This is a system item, DiskGrove does not delete it.").into());
     }
     imp::recycle(path)?;
     if path.symlink_metadata().is_ok() {
-        return Err("Öğenin tamamı silinemedi. Güncel durum için yeniden tara.".into());
+        return Err(t("Öğenin tamamı silinemedi. Güncel durum için yeniden tara.", "The item was only partly deleted. Scan again to see what is left.").into());
     }
     Ok(())
 }
