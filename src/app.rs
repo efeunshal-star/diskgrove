@@ -586,7 +586,7 @@ fn level_fill(level: Level) -> Color32 {
     match level {
         Level::Keep => Color32::from_rgb(200, 52, 40),
         Level::Known => Color32::from_rgb(242, 184, 36),
-        Level::Unknown => Color32::from_rgb(140, 150, 144),
+        Level::Unknown => Color32::from_rgb(143, 143, 155),
         Level::Clean => Color32::from_rgb(40, 148, 84),
     }
 }

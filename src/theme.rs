@@ -17,35 +17,38 @@ pub struct Palette {
     pub warn: Color32,
 }
 
+/// White with a clear blue.
 const LIGHT: Palette = Palette {
-    paper: Color32::from_rgb(244, 246, 241),
+    paper: Color32::from_rgb(244, 246, 250),
     card: Color32::from_rgb(255, 255, 255),
-    ink: Color32::from_rgb(28, 42, 36),
-    muted: Color32::from_rgb(92, 107, 99),
-    line: Color32::from_rgb(216, 223, 214),
-    accent: BRAND,
-    on_accent: Color32::WHITE,
-    soft: Color32::from_rgb(216, 234, 222),
-    hover: Color32::from_rgb(236, 241, 234),
-    warn: Color32::from_rgb(166, 62, 38),
+    ink: Color32::from_rgb(27, 34, 51),
+    muted: Color32::from_rgb(89, 98, 118),
+    line: Color32::from_rgb(214, 220, 232),
+    accent: Color32::from_rgb(43, 92, 196),
+    on_accent: Color32::from_rgb(255, 255, 255),
+    soft: Color32::from_rgb(219, 230, 250),
+    hover: Color32::from_rgb(235, 240, 250),
+    warn: Color32::from_rgb(176, 52, 40),
 };
 
+/// Near black with violet.
 const DARK: Palette = Palette {
-    paper: Color32::from_rgb(19, 26, 22),
-    card: Color32::from_rgb(28, 37, 32),
-    ink: Color32::from_rgb(228, 236, 230),
-    muted: Color32::from_rgb(156, 172, 163),
-    line: Color32::from_rgb(56, 70, 62),
-    accent: Color32::from_rgb(98, 194, 148),
-    on_accent: Color32::from_rgb(12, 28, 20),
-    soft: Color32::from_rgb(38, 64, 51),
-    hover: Color32::from_rgb(37, 49, 42),
-    warn: Color32::from_rgb(240, 134, 106),
+    paper: Color32::from_rgb(20, 19, 24),
+    card: Color32::from_rgb(30, 29, 35),
+    ink: Color32::from_rgb(226, 223, 234),
+    muted: Color32::from_rgb(163, 158, 177),
+    line: Color32::from_rgb(58, 55, 70),
+    accent: Color32::from_rgb(167, 139, 250),
+    on_accent: Color32::from_rgb(24, 16, 46),
+    soft: Color32::from_rgb(55, 45, 87),
+    hover: Color32::from_rgb(42, 39, 54),
+    warn: Color32::from_rgb(244, 134, 112),
 };
 
-pub const BRAND: Color32 = Color32::from_rgb(31, 107, 77);
+/// The violet of the icon.
+pub const BRAND: Color32 = Color32::from_rgb(91, 58, 168);
 /// Text on file tiles, which keep their colours in both themes.
-pub const TILE_INK: Color32 = Color32::from_rgb(28, 42, 36);
+pub const TILE_INK: Color32 = Color32::from_rgb(30, 27, 42);
 
 static IS_DARK: AtomicBool = AtomicBool::new(false);
 
@@ -79,16 +82,16 @@ pub const KINDS: [(&str, Color32); 8] = [
     ("Video", Color32::from_rgb(232, 142, 112)),
     ("Resim", Color32::from_rgb(240, 196, 98)),
     ("Ses", Color32::from_rgb(214, 152, 196)),
-    ("Arşiv", Color32::from_rgb(176, 160, 224)),
+    ("Arşiv", Color32::from_rgb(146, 200, 130)),
     ("Belge", Color32::from_rgb(126, 178, 226)),
     ("Kod", Color32::from_rgb(120, 200, 194)),
-    ("Program", Color32::from_rgb(146, 200, 130)),
-    ("Diğer", Color32::from_rgb(190, 197, 188)),
+    ("Program", Color32::from_rgb(176, 160, 232)),
+    ("Diğer", Color32::from_rgb(192, 194, 204)),
 ];
 
 pub fn kind_color(kind: usize) -> Color32 {
     // Plain grey would be the brightest thing on a dark window.
-    if is_dark() && kind == KINDS.len() - 1 { Color32::from_rgb(138, 149, 141) } else { KINDS[kind].1 }
+    if is_dark() && kind == KINDS.len() - 1 { Color32::from_rgb(142, 140, 153) } else { KINDS[kind].1 }
 }
 
 pub fn kind_of(ext: &str) -> usize {
